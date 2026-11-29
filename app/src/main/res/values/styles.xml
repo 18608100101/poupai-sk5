@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.PouPaiSK5" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#D85A28</item>
+        <item name="colorPrimaryVariant">#A83B18</item>
+        <item name="colorSecondary">#D85A28</item>
+    </style>
+</resources>
