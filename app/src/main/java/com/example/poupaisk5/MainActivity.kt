@@ -1,10 +1,6 @@
 package com.example.poupaisk5
 
 import android.app.Activity
-import android.content.res.ColorStateList
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import android.view.Gravity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -22,8 +18,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.card.MaterialCardView
 import androidx.core.content.ContextCompat
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -75,194 +69,136 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val page = Color.rgb(244, 247, 252)
-        val navy = Color.rgb(20, 39, 72)
-        val blue = Color.rgb(42, 104, 222)
-        val muted = Color.rgb(111, 126, 148)
+        val page = android.graphics.Color.rgb(244, 247, 252)
+        val ink = android.graphics.Color.rgb(25, 45, 78)
+        val blue = android.graphics.Color.rgb(38, 100, 210)
+        val muted = android.graphics.Color.rgb(105, 122, 146)
         window.statusBarColor = page
-        window.navigationBarColor = Color.WHITE
+        window.navigationBarColor = android.graphics.Color.WHITE
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+
+        fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
+            TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(color)
+                if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+            }
+        fun panel(): LinearLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20, 18, 20, 18)
+            setBackgroundColor(android.graphics.Color.WHITE)
+            elevation = 3f
+        }
+        fun button(value: String, color: Int, action: () -> Unit) =
+            Button(this).apply {
+                text = value
+                isAllCaps = false
+                textSize = 14f
+                setTextColor(if (color == blue) android.graphics.Color.WHITE else ink)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(color)
+                setOnClickListener { action() }
+            }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(28))
+            setPadding(18, 18, 18, 24)
             setBackgroundColor(page)
         }
-        val hero = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(24), dp(22), dp(22))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(24, 54, 103), Color.rgb(40, 105, 208))).apply {
-                cornerRadius = dp(24).toFloat()
+        val header = panel().apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(android.graphics.Color.rgb(22, 51, 98), blue)
+            ).apply { cornerRadius = 28f }
+            addView(label("POUPAI  ·  SK5", 12f, android.graphics.Color.rgb(198, 220, 255), true))
+            addView(label("澎湃 SK5", 29f, android.graphics.Color.WHITE, true).apply {
+                setPadding(0, 8, 0, 4)
+            })
+            addView(label("免费 SOCKS5 节点连接工具", 14f, android.graphics.Color.WHITE))
+            status = label("尚未连接", 14f, android.graphics.Color.WHITE, true).apply {
+                setPadding(0, 18, 0, 0)
             }
+            addView(status)
         }
-        hero.addView(makeText("POUPAI  ·  SK5", 12, Color.rgb(190, 216, 255), true))
-        hero.addView(makeText("澎湃 SK5", 29, Color.WHITE, true).apply {
-            setPadding(0, dp(8), 0, dp(4))
-        })
-        hero.addView(makeText("免费 SOCKS5 节点连接工具", 14, Color.rgb(222, 234, 255)))
-        status = makeText("尚未连接", 14, Color.WHITE, true).apply {
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = GradientDrawable().apply {
-                setColor(Color.argb(45, 255, 255, 255)); cornerRadius = dp(12).toFloat()
-            }
-        }
-        hero.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
-        root.addView(hero)
+        root.addView(header)
 
-        val speedCard = makeCard()
-        val speedColumn = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
+        val speedPanel = panel()
+        speedPanel.addView(label("实时网络速度", 13f, muted, true))
+        speedInfo = label("↓ 0 KB/s       ↑ 0 KB/s", 22f, ink, true).apply {
+            setPadding(0, 8, 0, 0)
         }
-        speedColumn.addView(makeText("实时网络速度", 13, muted, true))
-        speedInfo = makeText("↓ 0.0 KB/s     ↑ 0.0 KB/s", 23, navy, true).apply {
-            setPadding(0, dp(8), 0, 0)
-        }
-        speedColumn.addView(speedInfo)
-        speedColumn.addView(makeText("下载速度                         上传速度", 11, muted).apply {
-            setPadding(0, dp(5), 0, 0)
-        })
-        speedCard.addView(speedColumn)
-        root.addView(speedCard, sectionParams())
+        speedPanel.addView(speedInfo)
+        root.addView(speedPanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14 })
 
-        val regionCard = makeCard()
-        val regionColumn = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-        }
-        regionColumn.addView(makeText("选择节点地区", 17, navy, true))
-        regionColumn.addView(makeText("选择你希望连接的线路位置", 12, muted).apply {
-            setPadding(0, dp(4), 0, dp(12))
+        val regionPanel = panel()
+        regionPanel.addView(label("选择节点地区", 18f, ink, true))
+        regionPanel.addView(label("选择希望连接的线路位置", 12f, muted).apply {
+            setPadding(0, 5, 0, 12)
         })
-        val regionButtons = mutableListOf<MaterialButton>()
-        listOf("中国大陆", "香港", "澳门", "台湾", "新加坡", "日本").chunked(3).forEach { group ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val regionButtons = mutableListOf<Button>()
+        listOf(listOf("中国大陆", "香港", "澳门"), listOf("台湾", "新加坡", "日本")).forEach { group ->
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             group.forEach { region ->
-                val button = MaterialButton(this).apply {
+                val b = Button(this).apply {
                     text = region
                     isAllCaps = false
-                    textSize = 13f
-                    cornerRadius = dp(12)
-                    insetTop = dp(3); insetBottom = dp(3)
-                    setPadding(dp(4), 0, dp(4), 0)
-                    val selected = region == currentRegion
-                    backgroundTintList = ColorStateList.valueOf(if (selected) blue else Color.rgb(237, 243, 252))
-                    setTextColor(if (selected) Color.WHITE else navy)
-                    strokeWidth = 0
+                    textSize = 12f
+                    backgroundTintList = android.content.res.ColorStateList.valueOf(
+                        if (region == currentRegion) blue else android.graphics.Color.rgb(232, 240, 251)
+                    )
+                    setTextColor(if (region == currentRegion) android.graphics.Color.WHITE else ink)
                     setOnClickListener {
                         currentRegion = region
                         regionInfo.text = "当前地区：$region"
-                        regionButtons.forEach { b ->
-                            val active = b.text == currentRegion
-                            b.backgroundTintList = ColorStateList.valueOf(if (active) blue else Color.rgb(237, 243, 252))
-                            b.setTextColor(if (active) Color.WHITE else navy)
+                        regionButtons.forEach { item ->
+                            val selected = item.text.toString() == currentRegion
+                            item.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                                if (selected) blue else android.graphics.Color.rgb(232, 240, 251)
+                            )
+                            item.setTextColor(if (selected) android.graphics.Color.WHITE else ink)
                         }
                         loadNodes()
                     }
                 }
-                regionButtons.add(button)
-                row.addView(button, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
-                    marginEnd = dp(6)
-                })
+                regionButtons.add(b)
+                line.addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 5 })
             }
-            regionColumn.addView(row)
-            if (group.first() != "中国大陆") row.setPadding(0, dp(5), 0, 0)
+            regionPanel.addView(line)
         }
-        regionInfo = makeText("当前地区：中国大陆", 12, muted).apply {
-            setPadding(0, dp(12), 0, 0)
-        }
-        regionColumn.addView(regionInfo)
-        regionCard.addView(regionColumn)
-        root.addView(regionCard, sectionParams())
+        regionInfo = label("当前地区：中国大陆", 12f, muted).apply { setPadding(0, 10, 0, 0) }
+        regionPanel.addView(regionInfo)
+        root.addView(regionPanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14 })
 
-        val actionCard = makeCard()
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-        }
-        actions.addView(makeText("连接控制", 17, navy, true))
-        actions.addView(makeText("自动测速，优先选择响应更快的节点", 12, muted).apply {
-            setPadding(0, dp(4), 0, dp(12))
+        val controlPanel = panel()
+        controlPanel.addView(label("连接控制", 18f, ink, true))
+        controlPanel.addView(label("自动检测节点，优先选择响应更快的线路", 12f, muted).apply {
+            setPadding(0, 5, 0, 10)
         })
-        actions.addView(makeActionButton("测速并连接最快节点", blue, Color.WHITE) { connectFastest() },
-            LinearLayout.LayoutParams(-1, dp(52)))
-        actions.addView(makeActionButton("刷新免费节点", Color.rgb(231, 239, 252), Color.rgb(38, 91, 175)) {
+        controlPanel.addView(button("测速并连接最快节点", blue) { connectFastest() })
+        controlPanel.addView(button("刷新免费节点", android.graphics.Color.rgb(232, 240, 251)) {
             loadNodes(forceRefresh = true)
-        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(9) })
-        actions.addView(makeActionButton("断开连接", Color.rgb(255, 239, 239), Color.rgb(190, 65, 65)) {
-            startService(Intent(this@MainActivity, Socks5VpnService::class.java).setAction(Socks5VpnService.ACTION_DISCONNECT))
-        }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(9) })
-        actionCard.addView(actions)
-        root.addView(actionCard, sectionParams())
-
-        val nodesCard = makeCard()
-        val nodesColumn = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-        }
-        val heading = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        heading.addView(makeText("可用节点", 17, navy, true), LinearLayout.LayoutParams(0, -2, 1f))
-        heading.addView(makeText("点击节点可单独测速", 11, muted))
-        nodesColumn.addView(heading)
-        nodeList = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(10), 0, 0)
-        }
-        nodesColumn.addView(nodeList)
-        nodesCard.addView(nodesColumn)
-        root.addView(nodesCard, sectionParams())
-
-        root.addView(makeText(
-            "安全提示：免费公共代理由第三方运营，稳定性和隐私无法保证。请勿用于网银、支付或敏感账号。本版本仅支持 SOCKS5 节点。",
-            11, muted
-        ).apply { setPadding(dp(4), dp(12), dp(4), 0) })
-
-        setContentView(ScrollView(this).apply {
-            clipToPadding = false
-            addView(root)
         })
+        controlPanel.addView(button("断开连接", android.graphics.Color.rgb(255, 232, 232)) {
+            startService(Intent(this@MainActivity, Socks5VpnService::class.java).setAction(Socks5VpnService.ACTION_DISCONNECT))
+        })
+        root.addView(controlPanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14 })
+
+        val listPanel = panel()
+        listPanel.addView(label("可用节点", 18f, ink, true))
+        listPanel.addView(label("点击节点可单独测速连接", 12f, muted).apply { setPadding(0, 4, 0, 8) })
+        nodeList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        listPanel.addView(nodeList)
+        root.addView(listPanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14 })
+        root.addView(label(
+            "安全提示：免费公共代理由第三方运营，稳定性和隐私无法保证。请勿用于网银、支付或敏感账号。",
+            11f, muted
+        ).apply { setPadding(4, 12, 4, 0) })
+
+        setContentView(ScrollView(this).apply { addView(root) })
         scheduleSixHourRefresh()
         speedHandler.post(speedTicker)
         loadNodes()
     }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
-    private fun makeText(value: String, size: Int, color: Int, bold: Boolean = false) =
-        TextView(this).apply {
-            text = value
-            textSize = size.toFloat()
-            setTextColor(color)
-            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
-        }
-
-    private fun makeCard() = MaterialCardView(this).apply {
-        radius = dp(20).toFloat()
-        cardElevation = dp(2).toFloat()
-        setCardBackgroundColor(Color.WHITE)
-        strokeWidth = dp(1)
-        strokeColor = Color.rgb(232, 237, 245)
-    }
-
-    private fun sectionParams() = LinearLayout.LayoutParams(-1, -2).apply {
-        topMargin = dp(14)
-    }
-
-    private fun makeActionButton(label: String, bg: Int, fg: Int, action: () -> Unit) =
-        MaterialButton(this).apply {
-            text = label
-            isAllCaps = false
-            textSize = 14f
-            cornerRadius = dp(14)
-            insetTop = 0; insetBottom = 0
-            backgroundTintList = ColorStateList.valueOf(bg)
-            setTextColor(fg)
-            setOnClickListener { action() }
-        }
 
     override fun onStart() {
         super.onStart()
@@ -317,8 +253,7 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         nodes.take(40).forEachIndexed { index, node ->
                             val row = Button(this).apply {
-                                text = "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\
-地址信息：查询中..."
+                                text = "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\\n地址信息：查询中..."
                                 isAllCaps = false
                                 setOnClickListener { probeAndConnect(node) }
                             }
@@ -328,16 +263,12 @@ class MainActivity : AppCompatActivity() {
                                 runOnUiThread {
                                     if (row.parent != null) {
                                         row.text = if (details == null) {
-                                            "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\
-地址信息：暂时无法查询（IP 地理位置可能不准确）"
+                                            "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\\n地址信息：暂时无法查询（IP 地理位置可能不准确）"
                                         } else {
                                             val place = listOf(details.country, details.region, details.city).filter { it.isNotBlank() }.distinct().joinToString(" · ")
                                             val isp = details.isp.ifBlank { "运营商未知" }
-                                            val zone = details.timezone.takeIf { it.isNotBlank() }?.let { "\
-时区：$it" }.orEmpty()
-                                            "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\
-归属地：${place.ifBlank { "未知" }}\
-运营商：$isp$zone"
+                                            val zone = details.timezone.takeIf { it.isNotBlank() }?.let { "\\n时区：$it" }.orEmpty()
+                                            "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\\n归属地：${place.ifBlank { "未知" }}\\n运营商：$isp$zone"
                                         }
                                     }
                                 }
