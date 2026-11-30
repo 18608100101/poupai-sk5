@@ -6,7 +6,7 @@ on:
     branches: [ main, feature/free-nodes-singbox ]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -50,3 +50,12 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish versioned APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.5.0
+          name: PouPai SK5 v0.5.0
+          prerelease: true
+          make_latest: false
+          files: app/build/outputs/apk/debug/app-debug.apk
