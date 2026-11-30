@@ -15,7 +15,13 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
@@ -75,7 +81,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(Button(this).apply {
             text = "刷新免费节点"
             isAllCaps = false
-            setOnClickListener { loadNodes() }
+            setOnClickListener { loadNodes(forceRefresh = true) }
         })
         root.addView(Button(this).apply {
             text = "测速并连接最快节点"
@@ -108,6 +114,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 20, 0, 8)
         })
         setContentView(ScrollView(this).apply { addView(root) })
+        scheduleSixHourRefresh()
         loadNodes()
     }
 
@@ -130,12 +137,26 @@ class MainActivity : AppCompatActivity() {
         else status.text = "状态：未获得 VPN 授权"
     }
 
-    private fun loadNodes() {
+    private fun scheduleSixHourRefresh() {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = PeriodicWorkRequestBuilder<FreeNodeRefreshWorker>(6, TimeUnit.HOURS)
+            .setConstraints(constraints)
+            .build()
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            "poupai_sk5_free_node_refresh",
+            ExistingPeriodicWorkPolicy.KEEP,
+            request
+        )
+    }
+
+    private fun loadNodes(forceRefresh: Boolean = false) {
         status.text = "状态：正在获取$currentRegion 免费节点..."
         nodeList.removeAllViews()
         executor.execute {
             try {
-                val nodes = repository.fetchFreeNodes(currentRegion)
+                val nodes = repository.fetchFreeNodes(currentRegion, forceRefresh)
                 runOnUiThread {
                     loadedNodes = nodes
                     status.text = "状态：获取到 ${nodes.size} 个候选节点（尚未逐个测速）"
