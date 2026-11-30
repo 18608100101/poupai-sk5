@@ -18,6 +18,12 @@ jobs:
       - name: Fetch SOCKS5 TUN engine
         run: git clone --depth 1 --recurse-submodules https://github.com/heiher/hev-socks5-tunnel.git app/src/main/jni
 
+      - name: Add Hev SOCKS5 JNI Java binding
+        run: |
+          test -f app/src/main/jni/android/hev/htproxy/TProxyService.java
+          mkdir -p app/src/main/java/hev/htproxy
+          cp app/src/main/jni/android/hev/htproxy/TProxyService.java app/src/main/java/hev/htproxy/TProxyService.java
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
