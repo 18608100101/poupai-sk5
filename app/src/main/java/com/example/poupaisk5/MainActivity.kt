@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.VpnService
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -14,67 +15,193 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
-    private lateinit var host: EditText
-    private lateinit var port: EditText
-    private lateinit var username: EditText
-    private lateinit var password: EditText
     private lateinit var status: TextView
+    private lateinit var nodeList: LinearLayout
+    private lateinit var regionInfo: TextView
     private val repository by lazy { NodeRepository(this) }
+    private val executor = Executors.newFixedThreadPool(10)
     private var receiverRegistered = false
+    private var currentRegion = "中国大陆"
+    private var loadedNodes = emptyList<FreeNode>()
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             status.text = "状态：${intent?.getStringExtra(Socks5VpnService.EXTRA_STATE) ?: "未知"}"
         }
     }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 48, 48, 32) }
-        layout.addView(TextView(this).apply { text = "澎湃 SK5"; textSize = 28f })
-        layout.addView(TextView(this).apply { text = "SOCKS5 · 全手机 VPN 模式"; textSize = 14f })
-        host = field("服务器 IP / 域名", layout)
-        port = field("端口", layout).apply { setText("1080") }
-        username = field("用户名", layout)
-        password = field("密码", layout).apply {
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(36, 32, 36, 24)
         }
-        layout.addView(Button(this).apply { text = "保存节点"; setOnClickListener { saveNode() } })
-        layout.addView(Button(this).apply { text = "授权并连接"; setOnClickListener { connect() } })
-        layout.addView(Button(this).apply { text = "断开连接"; setOnClickListener {
-            startService(Intent(this@MainActivity, Socks5VpnService::class.java).setAction(Socks5VpnService.ACTION_DISCONNECT))
-        } })
-        status = TextView(this).apply { text = "状态：尚未连接"; textSize = 15f }
-        layout.addView(status)
-        setContentView(ScrollView(this).apply { addView(layout) })
-        repository.load()?.let { host.setText(it.host); port.setText(it.port.toString()); username.setText(it.username); password.setText(it.password) }
+        root.addView(TextView(this).apply { text = "澎湃 SK5"; textSize = 28f })
+        root.addView(TextView(this).apply {
+            text = "免费 SOCKS5 节点 · 全手机 VPN"
+            textSize = 14f
+        })
+        root.addView(TextView(this).apply {
+            text = "选择地区"
+            textSize = 18f
+            setPadding(0, 24, 0, 8)
+        })
+        val regions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        listOf(listOf("中国大陆", "香港", "澳门"), listOf("台湾", "新加坡", "日本")).forEach { row ->
+            regions.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                row.forEach { region ->
+                    addView(Button(this@MainActivity).apply {
+                        text = region
+                        isAllCaps = false
+                        setOnClickListener {
+                            currentRegion = region
+                            regionInfo.text = "当前地区：$region"
+                            loadNodes()
+                        }
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                }
+            })
+        }
+        root.addView(regions)
+        regionInfo = TextView(this).apply {
+            text = "当前地区：中国大陆"
+            textSize = 14f
+            setPadding(0, 12, 0, 8)
+        }
+        root.addView(regionInfo)
+        root.addView(Button(this).apply {
+            text = "刷新免费节点"
+            isAllCaps = false
+            setOnClickListener { loadNodes() }
+        })
+        root.addView(Button(this).apply {
+            text = "测速并连接最快节点"
+            isAllCaps = false
+            setOnClickListener { connectFastest() }
+        })
+        root.addView(Button(this).apply {
+            text = "断开连接"
+            isAllCaps = false
+            setOnClickListener {
+                startService(Intent(this@MainActivity, Socks5VpnService::class.java).setAction(Socks5VpnService.ACTION_DISCONNECT))
+            }
+        })
+        status = TextView(this).apply {
+            text = "状态：尚未连接"
+            textSize = 15f
+            setPadding(0, 16, 0, 8)
+        }
+        root.addView(status)
+        root.addView(TextView(this).apply {
+            text = "可用节点（点选后测速连接）"
+            textSize = 17f
+            setPadding(0, 12, 0, 8)
+        })
+        nodeList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(nodeList)
+        root.addView(TextView(this).apply {
+            text = "提示：免费公共代理由第三方运营，稳定性和隐私无法保证；不要用于网银、支付或敏感账号。当前版本只支持 SOCKS5 节点。"
+            textSize = 12f
+            setPadding(0, 20, 0, 8)
+        })
+        setContentView(ScrollView(this).apply { addView(root) })
+        loadNodes()
     }
+
     override fun onStart() {
         super.onStart()
         ContextCompat.registerReceiver(this, stateReceiver, IntentFilter(Socks5VpnService.ACTION_STATE), ContextCompat.RECEIVER_NOT_EXPORTED)
         receiverRegistered = true
     }
-    override fun onStop() { if (receiverRegistered) unregisterReceiver(stateReceiver); receiverRegistered = false; super.onStop() }
+
+    override fun onStop() {
+        if (receiverRegistered) unregisterReceiver(stateReceiver)
+        receiverRegistered = false
+        super.onStop()
+    }
+
     private val vpnPermission = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
-    ) { result -> if (result.resultCode == Activity.RESULT_OK) startVpn() else status.text = "状态：未获得 VPN 授权" }
-    private fun saveNode(): Socks5Config? {
-        val config = readConfig()
-        val error = config.validate()
-        if (error != null) { status.text = "状态：$error"; return null }
-        repository.save(config); status.text = "状态：节点已加密保存在本机"; return config
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) startVpn()
+        else status.text = "状态：未获得 VPN 授权"
     }
-    private fun connect() {
-        if (saveNode() == null) return
+
+    private fun loadNodes() {
+        status.text = "状态：正在获取$currentRegion 免费节点..."
+        nodeList.removeAllViews()
+        executor.execute {
+            try {
+                val nodes = repository.fetchFreeNodes(currentRegion)
+                runOnUiThread {
+                    loadedNodes = nodes
+                    status.text = "状态：获取到 ${nodes.size} 个候选节点（尚未逐个测速）"
+                    if (nodes.isEmpty()) {
+                        nodeList.addView(TextView(this).apply { text = "当前地区暂时没有 SOCKS5 节点，请稍后刷新。" })
+                    } else {
+                        nodes.take(40).forEachIndexed { index, node ->
+                            nodeList.addView(Button(this).apply {
+                                text = "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}"
+                                isAllCaps = false
+                                setOnClickListener { probeAndConnect(node) }
+                            })
+                        }
+                    }
+                }
+            } catch (t: Throwable) {
+                runOnUiThread { status.text = "状态：获取失败：${t.message ?: "网络错误"}" }
+            }
+        }
+    }
+
+    private fun probeAndConnect(node: FreeNode) {
+        status.text = "状态：正在检测 ${node.host}:${node.port}..."
+        executor.execute {
+            val latency = repository.probe(node)
+            runOnUiThread {
+                if (latency == null) status.text = "状态：节点无响应或 SOCKS5 握手失败，请换一个节点"
+                else {
+                    status.text = "状态：节点检测通过，延迟 ${latency} ms，正在连接..."
+                    saveAndRequestVpn(node)
+                }
+            }
+        }
+    }
+
+    private fun connectFastest() {
+        if (loadedNodes.isEmpty()) {
+            loadNodes()
+            status.text = "状态：请先获取节点，完成后再点测速连接"
+            return
+        }
+        status.text = "状态：正在并发检测节点，请稍候..."
+        val candidates = loadedNodes.take(30)
+        executor.execute {
+            val results = candidates.map { node ->
+                node to repository.probe(node)
+            }.filter { it.second != null }.sortedBy { it.second }
+            runOnUiThread {
+                val best = results.firstOrNull()
+                if (best == null) status.text = "状态：暂时没有检测通过的节点，请刷新或换地区"
+                else {
+                    status.text = "状态：最快节点 ${best.first.host}，延迟 ${best.second} ms，正在连接..."
+                    saveAndRequestVpn(best.first)
+                }
+            }
+        }
+    }
+
+    private fun saveAndRequestVpn(node: FreeNode) {
+        repository.save(Socks5Config(node.host, node.port))
         val prepare = VpnService.prepare(this)
         if (prepare != null) vpnPermission.launch(prepare) else startVpn()
     }
+
     private fun startVpn() {
         ContextCompat.startForegroundService(this, Intent(this, Socks5VpnService::class.java))
-        status.text = "状态：正在连接..."
-    }
-    private fun readConfig() = Socks5Config(host.text.toString().trim(), port.text.toString().toIntOrNull() ?: -1, username.text.toString(), password.text.toString())
-    private fun field(hintText: String, parent: LinearLayout): EditText {
-        val input = EditText(this).apply { hint = hintText }; parent.addView(input); return input
+        status.text = "状态：正在启动 VPN..."
     }
 }
