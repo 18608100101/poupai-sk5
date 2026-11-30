@@ -10,6 +10,7 @@ import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URL
+import java.util.Locale
 import java.net.URLEncoder
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -105,6 +106,16 @@ class NodeRepository(context: Context) {
             FreeNode(pieces[0], port, region)
         }.toList()
 
+
+    private fun translatePlace(value: String): String = when (value.trim().lowercase(Locale.ROOT)) {
+        "hong kong" -> "香港"; "macau", "macao" -> "澳门"; "taiwan" -> "台湾"
+        "singapore" -> "新加坡"; "tokyo" -> "东京"; "osaka" -> "大阪"
+        "shanghai" -> "上海"; "beijing" -> "北京"; "guangdong" -> "广东"; "shenzhen" -> "深圳"
+        "guangzhou" -> "广州"; "zhejiang" -> "浙江"; "hangzhou" -> "杭州"; "jiangsu" -> "江苏"
+        "chengdu" -> "成都"; "sichuan" -> "四川"; "new york" -> "纽约"; "california" -> "加利福尼亚"
+        else -> value
+    }
+
     /** Resolve the public IP's approximate geo and network provider using HTTPS. */
     fun lookupIpDetails(ip: String): IpDetails? {
         val connection = (URL("https://ipwho.is/$ip").openConnection() as HttpURLConnection).apply {
@@ -121,9 +132,9 @@ class NodeRepository(context: Context) {
             val network = json.optJSONObject("connection")
             val timezone = json.optJSONObject("timezone")
             IpDetails(
-                country = json.optString("country", ""),
-                region = json.optString("region", ""),
-                city = json.optString("city", ""),
+                country = json.optString("country_code").takeIf { it.isNotBlank() }?.let { Locale("", it).getDisplayCountry(Locale.SIMPLIFIED_CHINESE) }?.ifBlank { json.optString("country", "") } ?: json.optString("country", ""),
+                region = translatePlace(json.optString("region", "")),
+                city = translatePlace(json.optString("city", "")),
                 isp = network?.optString("isp", "").orEmpty().ifBlank { network?.optString("org", "").orEmpty() },
                 timezone = timezone?.optString("id", "").orEmpty()
             )
