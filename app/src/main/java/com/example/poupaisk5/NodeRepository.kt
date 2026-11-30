@@ -55,7 +55,7 @@ class NodeRepository(context: Context) {
                 val match = Regex("^([0-9]{1,3}(?:\\.[0-9]{1,3}){3}):([0-9]{1,5})$").matchEntire(candidate) ?: return@mapNotNull null
                 val host = match.groupValues[1]
                 val port = match.groupValues[2].toIntOrNull() ?: return@mapNotNull null
-                if (host.split('.').any { it.toIntOrNull() !in 0..255 } || port !in 1..65535) return@mapNotNull null
+                if (host.split('.').any { (it.toIntOrNull() ?: -1) !in 0..255 } || port !in 1..65535) return@mapNotNull null
                 FreeNode(host, port, label)
             }.distinctBy { "${it.host}:${it.port}" }.take(100).toList()
         } finally {
