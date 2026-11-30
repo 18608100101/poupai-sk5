@@ -253,24 +253,37 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         nodes.take(40).forEachIndexed { index, node ->
                             val row = Button(this).apply {
-                                text = "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\\n地址信息：查询中..."
                                 isAllCaps = false
                                 setOnClickListener { probeAndConnect(node) }
                             }
+                            var placeLabel = "归属地：查询中..."
+                            var speedLabel = "响应延迟：测速中..."
+                            fun updateNodeRow() {
+                                if (row.parent != null) {
+                                    row.text = "\${index + 1}. \${node.host}:\${node.port}  ·  \${node.region}\n$speedLabel\n$placeLabel"
+                                }
+                            }
+                            updateNodeRow()
                             nodeList.addView(row)
+                            executor.execute {
+                                val latency = repository.probe(node)
+                                runOnUiThread {
+                                    speedLabel = if (latency == null) "响应延迟：连接失败/暂不可测" else "响应延迟：\${latency} ms"
+                                    updateNodeRow()
+                                }
+                            }
                             executor.execute {
                                 val details = repository.lookupIpDetails(node.host)
                                 runOnUiThread {
-                                    if (row.parent != null) {
-                                        row.text = if (details == null) {
-                                            "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\\n地址信息：暂时无法查询（IP 地理位置可能不准确）"
-                                        } else {
-                                            val place = listOf(details.country, details.region, details.city).filter { it.isNotBlank() }.distinct().joinToString(" · ")
-                                            val isp = details.isp.ifBlank { "运营商未知" }
-                                            val zone = details.timezone.takeIf { it.isNotBlank() }?.let { "\\n时区：$it" }.orEmpty()
-                                            "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\\n归属地：${place.ifBlank { "未知" }}\\n运营商：$isp$zone"
-                                        }
+                                    placeLabel = if (details == null) {
+                                        "归属地：暂时无法查询"
+                                    } else {
+                                        val place = listOf(details.country, details.region, details.city)
+                                            .filter { it.isNotBlank() }.distinct().joinToString(" · ")
+                                        val isp = details.isp.ifBlank { "未知运营商" }
+                                        "归属地：\${place.ifBlank { "未知地区" }}  ·  运营商：$isp"
                                     }
+                                    updateNodeRow()
                                 }
                             }
                         }
