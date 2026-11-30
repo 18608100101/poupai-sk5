@@ -10,6 +10,7 @@ import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URL
+import java.net.URLEncoder
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -21,6 +22,7 @@ data class FreeNode(val host: String, val port: Int, val region: String)
 class NodeRepository(context: Context) {
     private val prefs = context.getSharedPreferences("sk5_nodes", Context.MODE_PRIVATE)
     private val alias = "poupai_sk5_node_key"
+    private val cacheMaxAgeMs = 6L * 60L * 60L * 1000L
 
     fun save(config: Socks5Config) {
         prefs.edit().putString("host", config.host).putInt("port", config.port)
@@ -32,15 +34,28 @@ class NodeRepository(context: Context) {
         return Socks5Config(host, prefs.getInt("port", 1080), decrypt(prefs.getString("username", null)), decrypt(prefs.getString("password", null)))
     }
 
-    fun fetchFreeNodes(region: String): List<FreeNode> {
-        val (url, label) = when (region) {
-            "中国大陆" -> "https://raw.githubusercontent.com/HankNovic/ProxyClean/refs/heads/main/SOCKS5.txt" to region
-            "香港" -> "https://proxio.io/download?type=socks5&country=Hong%20Kong&limit=100" to region
-            "澳门" -> "https://proxio.io/download?type=socks5&country=Macao&limit=100" to region
-            "台湾" -> "https://proxio.io/download?type=socks5&country=Taiwan&limit=100" to region
-            "新加坡" -> "https://proxio.io/download?type=socks5&country=Singapore&limit=100" to region
-            else -> "https://proxio.io/download?type=socks5&country=Japan&limit=100" to "日本"
+    /**
+     * Public SOCKS5 feeds only. The source is refreshed every few minutes; the app
+     * caches each region locally for at most six hours and falls back to stale cache
+     * if the feed is temporarily unreachable.
+     */
+    fun fetchFreeNodes(region: String, forceRefresh: Boolean = false): List<FreeNode> {
+        val cached = readCached(region)
+        val fetchedAt = prefs.getLong(cacheTimeKey(region), 0L)
+        if (!forceRefresh && cached.isNotEmpty() && System.currentTimeMillis() - fetchedAt < cacheMaxAgeMs) {
+            return cached
         }
+
+        val country = when (region) {
+            "中国大陆" -> "China"
+            "香港" -> "Hong Kong"
+            "澳门" -> "Macao"
+            "台湾" -> "Taiwan"
+            "新加坡" -> "Singapore"
+            else -> "Japan"
+        }
+        val encodedCountry = URLEncoder.encode(country, "UTF-8")
+        val url = "https://proxio.io/download?type=socks5&country=$encodedCountry&limit=200"
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 12000
             readTimeout = 15000
@@ -50,20 +65,46 @@ class NodeRepository(context: Context) {
         try {
             if (connection.responseCode !in 200..299) error("节点源暂时无法访问（HTTP ${connection.responseCode}）")
             val text = BufferedReader(InputStreamReader(connection.inputStream, Charsets.UTF_8)).use { it.readText() }
-            return text.lineSequence().mapNotNull { line ->
+            val fresh = text.lineSequence().mapNotNull { line ->
                 val candidate = line.trim().removePrefix("socks5://").substringBefore('#')
                 val match = Regex("^([0-9]{1,3}(?:\\.[0-9]{1,3}){3}):([0-9]{1,5})$").matchEntire(candidate) ?: return@mapNotNull null
                 val host = match.groupValues[1]
                 val port = match.groupValues[2].toIntOrNull() ?: return@mapNotNull null
                 if (host.split('.').any { (it.toIntOrNull() ?: -1) !in 0..255 } || port !in 1..65535) return@mapNotNull null
-                FreeNode(host, port, label)
-            }.distinctBy { "${it.host}:${it.port}" }.take(100).toList()
+                if (host == "0.0.0.0" || host.startsWith("127.") || host.startsWith("169.254.") ||
+                    host.startsWith("10.") || host.startsWith("192.168.") ||
+                    host.startsWith("172.") && (host.split('.')[1].toIntOrNull() in 16..31)) return@mapNotNull null
+                FreeNode(host, port, region)
+            }.distinctBy { "${it.host}:${it.port}" }.take(200).toList()
+
+            if (fresh.isNotEmpty()) {
+                prefs.edit()
+                    .putString(cacheKey(region), fresh.joinToString("\n") { "${it.host}:${it.port}" })
+                    .putLong(cacheTimeKey(region), System.currentTimeMillis())
+                    .apply()
+            }
+            return fresh.ifEmpty { cached }
+        } catch (t: Throwable) {
+            if (cached.isNotEmpty()) return cached
+            throw t
         } finally {
             connection.disconnect()
         }
     }
 
-    /** Full unauthenticated SOCKS5 handshake and CONNECT probe; returns latency or null. */
+    private fun cacheKey(region: String) = "free_nodes_${region}"
+    private fun cacheTimeKey(region: String) = "free_nodes_time_${region}"
+
+    private fun readCached(region: String): List<FreeNode> =
+        prefs.getString(cacheKey(region), null).orEmpty().lineSequence().mapNotNull { line ->
+            val pieces = line.split(":")
+            if (pieces.size != 2) return@mapNotNull null
+            val port = pieces[1].toIntOrNull() ?: return@mapNotNull null
+            if (port !in 1..65535) return@mapNotNull null
+            FreeNode(pieces[0], port, region)
+        }.toList()
+
+    /** Full unauthenticated SOCKS5 CONNECT probe; returns latency or null. */
     fun probe(node: FreeNode): Long? {
         val start = System.nanoTime()
         return try {
