@@ -1,6 +1,10 @@
 package com.example.poupaisk5
 
-import android.app.Activity\nimport android.content.res.ColorStateList\nimport android.graphics.Color\nimport android.graphics.drawable.GradientDrawable\nimport android.view.Gravity
+import android.app.Activity
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -17,7 +21,9 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity\nimport com.google.android.material.button.MaterialButton\nimport com.google.android.material.card.MaterialCardView
+import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import androidx.core.content.ContextCompat
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -311,7 +317,8 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         nodes.take(40).forEachIndexed { index, node ->
                             val row = Button(this).apply {
-                                text = "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\\n地址信息：查询中..."
+                                text = "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\
+地址信息：查询中..."
                                 isAllCaps = false
                                 setOnClickListener { probeAndConnect(node) }
                             }
@@ -321,12 +328,16 @@ class MainActivity : AppCompatActivity() {
                                 runOnUiThread {
                                     if (row.parent != null) {
                                         row.text = if (details == null) {
-                                            "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\\n地址信息：暂时无法查询（IP 地理位置可能不准确）"
+                                            "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\
+地址信息：暂时无法查询（IP 地理位置可能不准确）"
                                         } else {
                                             val place = listOf(details.country, details.region, details.city).filter { it.isNotBlank() }.distinct().joinToString(" · ")
                                             val isp = details.isp.ifBlank { "运营商未知" }
-                                            val zone = details.timezone.takeIf { it.isNotBlank() }?.let { "\\n时区：$it" }.orEmpty()
-                                            "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\\n归属地：${place.ifBlank { "未知" }}\\n运营商：$isp$zone"
+                                            val zone = details.timezone.takeIf { it.isNotBlank() }?.let { "\
+时区：$it" }.orEmpty()
+                                            "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\
+归属地：${place.ifBlank { "未知" }}\
+运营商：$isp$zone"
                                         }
                                     }
                                 }
