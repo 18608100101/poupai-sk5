@@ -6,7 +6,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.VpnService
+import android.net.TrafficStats
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -27,6 +31,31 @@ class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private lateinit var nodeList: LinearLayout
     private lateinit var regionInfo: TextView
+
+    private lateinit var speedInfo: TextView
+    private val speedHandler = Handler(Looper.getMainLooper())
+    private var lastRx = TrafficStats.getUidRxBytes(Process.myUid())
+    private var lastTx = TrafficStats.getUidTxBytes(Process.myUid())
+    private var lastSpeedAt = System.currentTimeMillis()
+    private val speedTicker = object : Runnable {
+        override fun run() {
+            val now = System.currentTimeMillis()
+            val rx = TrafficStats.getUidRxBytes(Process.myUid())
+            val tx = TrafficStats.getUidTxBytes(Process.myUid())
+            val seconds = ((now - lastSpeedAt).coerceAtLeast(1)) / 1000.0
+            if (rx >= 0 && tx >= 0 && lastRx >= 0 && lastTx >= 0) {
+                val down = ((rx - lastRx).coerceAtLeast(0) / seconds).toLong()
+                val up = ((tx - lastTx).coerceAtLeast(0) / seconds).toLong()
+                speedInfo.text = "实时网速  ↓ ${formatRate(down)}    ↑ ${formatRate(up)}"
+            } else speedInfo.text = "实时网速：暂不可读取"
+            lastRx = rx; lastTx = tx; lastSpeedAt = now
+            speedHandler.postDelayed(this, 1000)
+        }
+    }
+    private fun formatRate(rate: Long): String =
+        if (rate >= 1024 * 1024) "${"%.2f".format(rate / 1024.0 / 1024.0)} MB/s"
+        else "${"%.1f".format(rate / 1024.0)} KB/s"
+
     private val repository by lazy { NodeRepository(this) }
     private val executor = Executors.newFixedThreadPool(10)
     private var receiverRegistered = false
@@ -72,6 +101,12 @@ class MainActivity : AppCompatActivity() {
             })
         }
         root.addView(regions)
+        speedInfo = TextView(this).apply {
+            text = "实时网速  ↓ 0 KB/s    ↑ 0 KB/s"
+            textSize = 18f
+            setPadding(0, 14, 0, 8)
+        }
+        root.addView(speedInfo)
         regionInfo = TextView(this).apply {
             text = "当前地区：中国大陆"
             textSize = 14f
@@ -115,6 +150,7 @@ class MainActivity : AppCompatActivity() {
         })
         setContentView(ScrollView(this).apply { addView(root) })
         scheduleSixHourRefresh()
+        speedHandler.post(speedTicker)
         loadNodes()
     }
 
@@ -127,6 +163,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         if (receiverRegistered) unregisterReceiver(stateReceiver)
         receiverRegistered = false
+        speedHandler.removeCallbacks(speedTicker)
         super.onStop()
     }
 
