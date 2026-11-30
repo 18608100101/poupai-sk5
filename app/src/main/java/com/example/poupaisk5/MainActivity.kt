@@ -260,7 +260,7 @@ class MainActivity : AppCompatActivity() {
                             var speedLabel = "响应延迟：测速中..."
                             fun updateNodeRow() {
                                 if (row.parent != null) {
-                                    row.text = "\${index + 1}. \${node.host}:\${node.port}  ·  \${node.region}\n$speedLabel\n$placeLabel"
+                                    row.text = "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\n$speedLabel\n$placeLabel"
                                 }
                             }
                             updateNodeRow()
@@ -268,7 +268,7 @@ class MainActivity : AppCompatActivity() {
                             executor.execute {
                                 val latency = repository.probe(node)
                                 runOnUiThread {
-                                    speedLabel = if (latency == null) "响应延迟：连接失败/暂不可测" else "响应延迟：\${latency} ms"
+                                    speedLabel = if (latency == null) "响应延迟：连接失败/暂不可测" else "响应延迟：${latency} ms"
                                     updateNodeRow()
                                 }
                             }
@@ -281,7 +281,7 @@ class MainActivity : AppCompatActivity() {
                                         val place = listOf(details.country, details.region, details.city)
                                             .filter { it.isNotBlank() }.distinct().joinToString(" · ")
                                         val isp = details.isp.ifBlank { "未知运营商" }
-                                        "归属地：\${place.ifBlank { "未知地区" }}  ·  运营商：$isp"
+                                        "归属地：${place.ifBlank { "未知地区" }}  ·  运营商：$isp"
                                     }
                                     updateNodeRow()
                                 }
