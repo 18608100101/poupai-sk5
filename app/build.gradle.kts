@@ -9,8 +9,8 @@ android {
         applicationId = "com.example.poupaisk5"
         minSdk = 29
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.5.4"
+        versionCode = 10
+        versionName = "0.5.5"
     }
     buildFeatures { buildConfig = true }
     compileOptions {
