@@ -180,8 +180,11 @@ class MainActivity : AppCompatActivity() {
         status.text = "状态：正在并发检测节点，请稍候..."
         val candidates = loadedNodes.take(30)
         executor.execute {
-            val results = candidates.map { node ->
-                node to repository.probe(node)
+            val futures = candidates.map { node ->
+                executor.submit<Pair<FreeNode, Long?>> { node to repository.probe(node) }
+            }
+            val results = futures.mapNotNull { future ->
+                runCatching { future.get() }.getOrNull()
             }.filter { it.second != null }.sortedBy { it.second }
             runOnUiThread {
                 val best = results.firstOrNull()
