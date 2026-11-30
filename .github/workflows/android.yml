@@ -54,8 +54,8 @@ jobs:
       - name: Publish versioned APK download
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.5.0
-          name: PouPai SK5 v0.5.0
+          tag_name: v0.5.1
+          name: PouPai SK5 v0.5.1
           prerelease: true
           make_latest: false
           files: app/build/outputs/apk/debug/app-debug.apk
