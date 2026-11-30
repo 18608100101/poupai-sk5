@@ -164,11 +164,27 @@ class MainActivity : AppCompatActivity() {
                         nodeList.addView(TextView(this).apply { text = "当前地区暂时没有 SOCKS5 节点，请稍后刷新。" })
                     } else {
                         nodes.take(40).forEachIndexed { index, node ->
-                            nodeList.addView(Button(this).apply {
-                                text = "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}"
+                            val row = Button(this).apply {
+                                text = "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\\n地址信息：查询中..."
                                 isAllCaps = false
                                 setOnClickListener { probeAndConnect(node) }
-                            })
+                            }
+                            nodeList.addView(row)
+                            executor.execute {
+                                val details = repository.lookupIpDetails(node.host)
+                                runOnUiThread {
+                                    if (row.parent != null) {
+                                        row.text = if (details == null) {
+                                            "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\\n地址信息：暂时无法查询（IP 地理位置可能不准确）"
+                                        } else {
+                                            val place = listOf(details.country, details.region, details.city).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+                                            val isp = details.isp.ifBlank { "运营商未知" }
+                                            val zone = details.timezone.takeIf { it.isNotBlank() }?.let { "\\n时区：$it" }.orEmpty()
+                                            "${index + 1}. ${node.host}:${node.port}  ·  ${node.region}\\n归属地：${place.ifBlank { "未知" }}\\n运营商：$isp$zone"
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
