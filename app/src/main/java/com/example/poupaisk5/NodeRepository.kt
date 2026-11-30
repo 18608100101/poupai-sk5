@@ -18,6 +18,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 data class FreeNode(val host: String, val port: Int, val region: String)
+data class IpDetails(val country: String, val region: String, val city: String, val isp: String, val timezone: String)
 
 class NodeRepository(context: Context) {
     private val prefs = context.getSharedPreferences("sk5_nodes", Context.MODE_PRIVATE)
@@ -103,6 +104,35 @@ class NodeRepository(context: Context) {
             if (port !in 1..65535) return@mapNotNull null
             FreeNode(pieces[0], port, region)
         }.toList()
+
+    /** Resolve the public IP's approximate geo and network provider using HTTPS. */
+    fun lookupIpDetails(ip: String): IpDetails? {
+        val connection = (URL("https://ipwho.is/$ip").openConnection() as HttpURLConnection).apply {
+            connectTimeout = 5000
+            readTimeout = 6000
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", "PouPaiSK5/0.5")
+        }
+        return try {
+            if (connection.responseCode !in 200..299) return null
+            val body = BufferedReader(InputStreamReader(connection.inputStream, Charsets.UTF_8)).use { it.readText() }
+            val json = org.json.JSONObject(body)
+            if (!json.optBoolean("success", false)) return null
+            val network = json.optJSONObject("connection")
+            val timezone = json.optJSONObject("timezone")
+            IpDetails(
+                country = json.optString("country", ""),
+                region = json.optString("region", ""),
+                city = json.optString("city", ""),
+                isp = network?.optString("isp", "").orEmpty().ifBlank { network?.optString("org", "").orEmpty() },
+                timezone = timezone?.optString("id", "").orEmpty()
+            )
+        } catch (_: Exception) {
+            null
+        } finally {
+            connection.disconnect()
+        }
+    }
 
     /** Full unauthenticated SOCKS5 CONNECT probe; returns latency or null. */
     fun probe(node: FreeNode): Long? {
