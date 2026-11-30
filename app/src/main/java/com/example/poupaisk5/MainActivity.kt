@@ -156,6 +156,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        lastRx = TrafficStats.getUidRxBytes(Process.myUid())
+        lastTx = TrafficStats.getUidTxBytes(Process.myUid())
+        lastSpeedAt = System.currentTimeMillis()
+        speedHandler.removeCallbacks(speedTicker)
+        speedHandler.post(speedTicker)
         ContextCompat.registerReceiver(this, stateReceiver, IntentFilter(Socks5VpnService.ACTION_STATE), ContextCompat.RECEIVER_NOT_EXPORTED)
         receiverRegistered = true
     }
