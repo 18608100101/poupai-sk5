@@ -109,11 +109,41 @@ class NodeRepository(context: Context) {
 
     private fun translatePlace(value: String): String = when (value.trim().lowercase(Locale.ROOT)) {
         "hong kong" -> "香港"; "macau", "macao" -> "澳门"; "taiwan" -> "台湾"
-        "singapore" -> "新加坡"; "tokyo" -> "东京"; "osaka" -> "大阪"
+        "singapore" -> "新加坡"; "tokyo" -> "东京"; "osaka" -> "大阪"; "kyoto" -> "京都"
         "shanghai" -> "上海"; "beijing" -> "北京"; "guangdong" -> "广东"; "shenzhen" -> "深圳"
         "guangzhou" -> "广州"; "zhejiang" -> "浙江"; "hangzhou" -> "杭州"; "jiangsu" -> "江苏"
         "chengdu" -> "成都"; "sichuan" -> "四川"; "new york" -> "纽约"; "california" -> "加利福尼亚"
-        else -> value
+        "los angeles" -> "洛杉矶"; "san francisco" -> "旧金山"; "seoul" -> "首尔"
+        "frankfurt" -> "法兰克福"; "london" -> "伦敦"; "paris" -> "巴黎"; "amsterdam" -> "阿姆斯特丹"
+        "mumbai" -> "孟买"; "bangkok" -> "曼谷"; "jakarta" -> "雅加达"; "kuala lumpur" -> "吉隆坡"
+        else -> if (value.any { it.code > 127 }) value else "其他地区"
+    }
+
+    private fun translateIsp(value: String): String {
+        val s = value.trim()
+        val v = s.lowercase(Locale.ROOT)
+        return when {
+            "china telecom" in v || "chinanet" in v || "中国电信" in s -> "中国电信"
+            "china unicom" in v || "unicom" in v || "中国联通" in s -> "中国联通"
+            "china mobile" in v || "中国移动" in s -> "中国移动"
+            "cernet" in v || "中国教育网" in s -> "中国教育网"
+            "cloudflare" in v -> "Cloudflare 网络"
+            "amazon" in v || "aws" == v -> "亚马逊云"
+            "google" in v -> "谷歌网络"
+            "microsoft" in v || "azure" in v -> "微软云"
+            "alibaba" in v || "aliyun" in v -> "阿里云"
+            "tencent" in v -> "腾讯云"
+            "huawei" in v -> "华为云"
+            "digitalocean" in v -> "DigitalOcean 云"
+            "hetzner" in v -> "Hetzner 云"
+            "ovh" in v -> "OVH 云"
+            "comcast" in v -> "康卡斯特"
+            "at&t" in v -> "美国 AT&T"
+            "verizon" in v -> "美国威瑞森"
+            "t-mobile" in v -> "T-Mobile"
+            s.any { it.code > 127 } -> s
+            else -> "其他运营商"
+        }
     }
 
     /** Resolve the public IP's approximate geo and network provider using HTTPS. */
@@ -135,7 +165,7 @@ class NodeRepository(context: Context) {
                 country = json.optString("country_code").takeIf { it.isNotBlank() }?.let { Locale("", it).getDisplayCountry(Locale.SIMPLIFIED_CHINESE) }?.ifBlank { json.optString("country", "") } ?: json.optString("country", ""),
                 region = translatePlace(json.optString("region", "")),
                 city = translatePlace(json.optString("city", "")),
-                isp = network?.optString("isp", "").orEmpty().ifBlank { network?.optString("org", "").orEmpty() },
+                isp = translateIsp(network?.optString("isp", "").orEmpty().ifBlank { network?.optString("org", "").orEmpty() }),
                 timezone = timezone?.optString("id", "").orEmpty()
             )
         } catch (_: Exception) {
