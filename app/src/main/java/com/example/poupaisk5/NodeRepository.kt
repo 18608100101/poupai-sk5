@@ -73,7 +73,7 @@ class NodeRepository(context: Context) {
                 if (host.split('.').any { (it.toIntOrNull() ?: -1) !in 0..255 } || port !in 1..65535) return@mapNotNull null
                 if (host == "0.0.0.0" || host.startsWith("127.") || host.startsWith("169.254.") ||
                     host.startsWith("10.") || host.startsWith("192.168.") ||
-                    host.startsWith("172.") && (host.split('.')[1].toIntOrNull() in 16..31)) return@mapNotNull null
+                    host.startsWith("172.") && ((host.split('.')[1].toIntOrNull() ?: -1) in 16..31)) return@mapNotNull null
                 FreeNode(host, port, region)
             }.distinctBy { "${it.host}:${it.port}" }.take(200).toList()
 
